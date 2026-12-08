@@ -1,0 +1,10 @@
+const r = require('express').Router();
+const Notification = require('../models/Notification');
+const { protect } = require('../middleware/auth');
+const { wrap } = require('../utils/helpers');
+const { emitUser } = require('../socket');
+const push = async id => emitUser(id, 'unread', await Notification.countDocuments({ user: id, read: false }));
+r.get('/', protect, wrap(async (req, res) => res.json({ items: await Notification.find({ user: req.user._id }).sort('-createdAt').limit(100), unread: await Notification.countDocuments({ user: req.user._id, read: false }) })));
+r.patch('/read-all', protect, wrap(async (req, res) => { await Notification.updateMany({ user: req.user._id, read: false }, { read: true }); await push(req.user._id); res.json({ ok: true }); }));
+r.patch('/:id/read', protect, wrap(async (req, res) => { await Notification.updateOne({ _id: req.params.id, user: req.user._id }, { read: true }); await push(req.user._id); res.json({ ok: true }); }));
+module.exports = r;
